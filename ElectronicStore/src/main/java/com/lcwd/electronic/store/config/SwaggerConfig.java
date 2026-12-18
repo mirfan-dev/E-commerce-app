@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @OpenAPIDefinition(
         info = @Info(
-                title = "Foodie API",
+                title = "Electronic Store API",
                 version = "1.0.0",
-                description = "API documentation for the Foodie Application",
+                description = "REST API documentation for the Electronic Store Application",
                 termsOfService = "http://example.com/terms"
         ),
         security = @SecurityRequirement(name = "bearerAuth")
