@@ -52,13 +52,16 @@ const SignUp = () => {
 
     try {
       await registerUser(data);
-      const registeredEmail = data.email;
 
       toast.success("User Created Successfully !!");
 
-      navigate("/otp", { state: { email: registeredEmail } });
+      navigate("/otp", {
+        state: {
+          email: data.email,
+        },
+      });
     } catch (err) {
-      console.log(error);
+      console.log(err);
       toast.error("Error in creating user");
     } finally {
       setLoading(false);
@@ -91,7 +94,7 @@ const SignUp = () => {
                 onChange={(e) => handleChange(e, "name")}
                 required
                 placeholder="John Doe"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -109,22 +112,57 @@ const SignUp = () => {
                 onChange={(e) => handleChange(e, "email")}
                 required
                 placeholder="user@example.com"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
 
-          {/* about */}
-          <div>
-            <textarea
-              rows={5}
-              placeholder="Enter Your Message"
-              onChange={(e) => handleChange(e, "about")}
-              name="about"
-              value={data.about}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-            ></textarea>
+          {/* Gender */}
+          <div className="mb-4">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Select Gender
+            </label>
+
+            <div className="flex items-center gap-8">
+              {/* Male */}
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="gender"
+                  id="gender-male"
+                  value="male"
+                  checked={data.gender === "male"}
+                  onChange={(event) => handleChange(event, "gender")}
+                  className="h-5 w-5 cursor-pointer accent-blue-600"
+                />
+                <span className="text-sm text-gray-600">Male</span>
+              </label>
+
+              {/* Female */}
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="radio"
+                  name="gender"
+                  id="gender-female"
+                  value="female"
+                  checked={data.gender === "female"}
+                  onChange={(event) => handleChange(event, "gender")}
+                  className="h-5 w-5 cursor-pointer accent-blue-600"
+                />
+                <span className="text-sm text-gray-600">Female</span>
+              </label>
+            </div>
           </div>
+
+          {/* about */}
+          <textarea
+            name="about"
+            value={data.about}
+            onChange={(e) => handleChange(e, "about")}
+            placeholder="Enter About"
+            rows={5}
+            className="w-full p-3 border border-gray-300 rounded-lg text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -139,7 +177,7 @@ const SignUp = () => {
                 onChange={(e) => handleChange(e, "password")}
                 required
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -157,7 +195,7 @@ const SignUp = () => {
                 onChange={(e) => handleChange(e, "confirmedPassword")}
                 required
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>

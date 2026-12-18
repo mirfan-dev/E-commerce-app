@@ -21,6 +21,7 @@ public class Role {
     @Id
     private String roleId = UUID.randomUUID().toString();
 
+    @Column(unique = true, nullable = false)
     private String roleName;
 
 

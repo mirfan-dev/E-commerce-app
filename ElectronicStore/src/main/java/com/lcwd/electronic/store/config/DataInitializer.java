@@ -1,15 +1,22 @@
+
 package com.lcwd.electronic.store.config;
 
 import com.lcwd.electronic.store.entities.Role;
+import com.lcwd.electronic.store.entities.User;
 import com.lcwd.electronic.store.repositories.RoleRepository;
+import com.lcwd.electronic.store.repositories.UserRepository;
 import com.lcwd.electronic.store.util.AppConstant;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.UUID;
 
 @Slf4j
@@ -18,34 +25,54 @@ import java.util.UUID;
 public class DataInitializer implements ApplicationRunner {
 
     private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
-    public void run(ApplicationArguments args) throws Exception {
+    @Transactional
+    public void run(ApplicationArguments args) {
 
-        // Create ADMIN role if not exists
-        if (!roleRepository.existsByRoleName(AppConstant.ADMIN_ROLE)) {
+        // Create roles
+        Role userRole = createRole(AppConstant.USER_ROLE);
+        Role adminRole = createRole(AppConstant.ADMIN_ROLE);
 
-            Role adminRole = new Role();
-            adminRole.setRoleId(UUID.randomUUID().toString());
-            adminRole.setRoleName(AppConstant.ADMIN_ROLE);
+        // Create default admin if not exists
+        String adminEmail = "admin@gmail.com";
 
-            roleRepository.save(adminRole);
+        if (userRepository.findByEmail(adminEmail).isEmpty()) {
 
-            log.info("ADMIN role created successfully");
+            User admin = new User();
+
+            admin.setUserId(UUID.randomUUID().toString());
+            admin.setName("Admin");
+            admin.setEmail(adminEmail);
+            admin.setPassword(passwordEncoder.encode("Admin@123"));
+            admin.setAbout("Default Admin Account");
+            admin.setGender("Male");
+            admin.setImageName("default.png");
+
+            // Assign both roles
+            HashSet<Role> roles = new HashSet<>();
+            roles.add(userRole);
+            roles.add(adminRole);
+
+            admin.setRoles(roles);
+
+            userRepository.save(admin);
+
+            log.info("Default admin user created successfully");
         }
+    }
 
-        // Create GUEST role if not exists
-        if (!roleRepository.existsByRoleName(AppConstant.GUEST_ROLE)) {
+    private Role createRole(String roleName) {
 
-            Role guestRole = new Role();
-            guestRole.setRoleId(UUID.randomUUID().toString());
-            guestRole.setRoleName(AppConstant.GUEST_ROLE);
+        return roleRepository.findByRoleName(roleName)
+                .orElseGet(() -> {
+                    Role role = new Role();
+                    role.setRoleId(UUID.randomUUID().toString());
+                    role.setRoleName(roleName);
 
-            roleRepository.save(guestRole);
-
-            log.info("GUEST role created successfully");
-        }
-
-        log.info("Data initialization completed successfully");
+                    return roleRepository.save(role);
+                });
     }
 }

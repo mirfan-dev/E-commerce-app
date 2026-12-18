@@ -19,6 +19,24 @@ export const getUserImageUrl = (userId) => {
 };
 
 
+// Extract error message
+export const extractErrorMessage = (error) => {
+
+    if (error.response?.data) {
+
+        const data = error.response.data;
+
+        if (typeof data === "string") {
+            return data;
+        }
+
+        return data.message || data.error || "Something went wrong!";
+    }
+
+    return error.message || "Something went wrong!";
+};
+
+
 
 export const formatDate = (instant, format = 'datetime') => {
   if (!instant) {

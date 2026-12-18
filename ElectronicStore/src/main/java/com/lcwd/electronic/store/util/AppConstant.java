@@ -7,8 +7,8 @@ public class AppConstant {
             "/auth/**",
             "/users/**",
             "/products/**",
+            "/auth/otp/**",
             "/users/image/**",
-            "/categories/**",
             "/location/**",
             "/v3/api-docs/**",
             "/swagger-ui.html",
@@ -16,6 +16,7 @@ public class AppConstant {
             "/test"
     };
 
-    public static final String ADMIN_ROLE = "ADMIN";
-    public static final String GUEST_ROLE = "GUEST";
+    public static final String ADMIN_ROLE = "ROLE_ADMIN";
+
+    public static final String USER_ROLE = "ROLE_USER";
 }
