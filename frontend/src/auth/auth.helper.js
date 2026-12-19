@@ -1,108 +1,98 @@
+// Save login data
+export const doLoginLocalStorage = (response) => {
+    const data = response.data || response;
 
-// Save login data in localStorage
-export const doLoginLocalStorage = (data) => {
+    localStorage.setItem(
+        "orderflow_token",
+        data.accessToken
+    );
 
-    const normalizedData = {
-        ...data,
-        accessToken: data.accessToken || data.jwtToken || data.token,
-        refreshToken: data.refreshToken,
-        user: data.user || null
-    };
+    localStorage.setItem(
+        "orderflow_refresh_token",
+        data.refreshToken
+    );
 
-    localStorage.setItem("userData", JSON.stringify(normalizedData));
+    localStorage.removeItem("userData");
+    localStorage.removeItem("orderflow_user");
 };
 
 
-// Get complete data from localStorage
+
+// Get user details
 export const getDataFromLocalStorage = () => {
 
-    const data = localStorage.getItem("userData");
+    const data = localStorage.getItem("orderflow_user");
 
-    if (!data) {
-        return null;
-    }
+    if (!data) return null;
 
     try {
         return JSON.parse(data);
     } catch (error) {
-        localStorage.removeItem("userData");
+        localStorage.removeItem("orderflow_user");
         return null;
     }
 };
 
 
-// Get user details
+// Get user
 export const getUserFromLocalStorage = () => {
-
-    const data = getDataFromLocalStorage();
-
-    return data?.user || null;
+    return getDataFromLocalStorage();
 };
 
 
 // Get access token
 export const getTokenFromLocalStorage = () => {
-
-    const data = getDataFromLocalStorage();
-
-    return data?.accessToken || data?.jwtToken || data?.token || null;
+    return localStorage.getItem("orderflow_token");
 };
 
 
 // Get refresh token
 export const getRefreshTokenFromLocalStorage = () => {
-
-    const data = getDataFromLocalStorage();
-
-    return data?.refreshToken || null;
+    return localStorage.getItem("orderflow_refresh_token");
 };
 
 
-// Save new access token and refresh token
-export const saveTokenToLocalStorage = (accessToken, refreshToken) => {
+// Save new tokens
+export const saveTokenToLocalStorage = (
+    accessToken,
+    refreshToken
+) => {
 
-    const data = getDataFromLocalStorage();
-
-    if (!data) {
-        return;
+    if (accessToken) {
+        localStorage.setItem("orderflow_token", accessToken);
     }
 
-    data.accessToken = accessToken;
-    data.refreshToken = refreshToken;
-
-    delete data.jwtToken;
-    delete data.token;
-
-    localStorage.setItem("userData", JSON.stringify(data));
+    if (refreshToken) {
+        localStorage.setItem(
+            "orderflow_refresh_token",
+            refreshToken
+        );
+    }
 };
 
 
-// Check login status
+// Check login
 export const getLoggedIn = () => {
-
     return !!getTokenFromLocalStorage();
 };
 
 
-// Check admin user
+// Check admin
 export const isAdminUser = () => {
 
     const user = getUserFromLocalStorage();
 
-    if (!user || !Array.isArray(user.roles)) {
-        return false;
-    }
-
-    return user.roles.some(
+    return user?.roles?.some(
         (role) => role.roleName === "ROLE_ADMIN"
-    );
+    ) || false;
 };
 
 
-// Local logout
+// Logout
 export const doLogoutFromLocalStorage = () => {
 
+    localStorage.removeItem("orderflow_token");
+    localStorage.removeItem("orderflow_refresh_token");
+    localStorage.removeItem("orderflow_user");
     localStorage.removeItem("userData");
-
-    sessionStorage.clear();
 };

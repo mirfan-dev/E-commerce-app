@@ -1,6 +1,5 @@
 package com.lcwd.electronic.store.services.impl;
 
-
 import com.lcwd.electronic.store.entities.OtpVerification;
 import com.lcwd.electronic.store.entities.User;
 import com.lcwd.electronic.store.exceptions.ResourceNotFoundException;
@@ -18,52 +17,57 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class OtpServiceImpl implements OtpService {
+
     private final OtpVerificationRepository otpRepository;
     private final EmailService emailService;
-    private final SecureRandom secureRandom = new SecureRandom();
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
     private static final int MAX_ATTEMPTS = 3;
 
-    @Override
-    public void generateAndSendOtp(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Student not found with email: " + email
-                        )
-                );
-        String otp = String.format(
+    private String generateOtp() {
+        return String.format(
                 "%06d",
                 secureRandom.nextInt(1_000_000)
         );
+    }
+
+    private User findUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found")
+                );
+    }
+
+    // Send signup OTP
+    @Override
+    public void generateAndSendOtp(String email) {
+
+        findUser(email);
+
+        String otp = generateOtp();
 
         OtpVerification verification = new OtpVerification();
         verification.setEmail(email);
         verification.setOtp(passwordEncoder.encode(otp));
-        verification.setExpiresAt(
-                LocalDateTime.now().plusMinutes(5)
-        );
+        verification.setExpiresAt(LocalDateTime.now().plusMinutes(5));
         verification.setVerified(false);
         verification.setAttempts(0);
-        otpRepository.save(verification);
-        emailService.sendOtpEmail(email,otp);
-        userRepository.save(user);
 
+        otpRepository.save(verification);
+
+        emailService.sendOtpEmail(email, otp);
     }
 
+    // Send password reset OTP
     @Override
     public void sendResetOtp(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Student not found with email: " + email
-                        )
-                );
-        String otp = String.format(
-                "%06d",
-                secureRandom.nextInt(1_000_000)
-        );
+
+        findUser(email);
+
+        String otp = generateOtp();
 
         OtpVerification verification = new OtpVerification();
         verification.setEmail(email);
@@ -71,78 +75,102 @@ public class OtpServiceImpl implements OtpService {
         verification.setResetOtpExpiredAt(
                 LocalDateTime.now().plusMinutes(5)
         );
-
         verification.setResetOtpVerified(false);
         verification.setAttempts(0);
 
         otpRepository.save(verification);
 
         emailService.sendResetOtp(email, otp);
-
-        userRepository.save(user);
     }
 
-
-    @Override
-    public void resetPassword(String email, String otp, String newPassword) {
-
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Student not found with email: " + email
-                        )
-                );
-
-        OtpVerification verification = new OtpVerification();
-        verification.setEmail(email);
-        verification.setResetOtp(passwordEncoder.encode(otp));
-        verification.setResetOtpExpiredAt(
-                LocalDateTime.now().plusMinutes(5)
-        );
-
-        verification.setResetOtpVerified(false);
-        verification.setAttempts(0);
-
-        otpRepository.save(verification);
-
-        user.setPassword(passwordEncoder.encode(newPassword));
-
-        emailService.sendResetOtp(email, otp);
-
-        userRepository.save(user);
-    }
-
-
-
-
+    // Verify signup OTP
     @Override
     public void verifyOtp(String email, String otp) {
-        OtpVerification verification = otpRepository.findTopByEmailOrderByIdDesc(email)
-                .orElseThrow(()->
-                        new RuntimeException("Otp not found"));
-        if (verification.isVerified()){
-            throw new RuntimeException(
-                    "Otp already verified"
-            );
-        }
-        if (LocalDateTime.now().isAfter(verification.getExpiresAt())){
-            throw new RuntimeException("Otp expired");
+
+        OtpVerification verification = otpRepository
+                .findTopByEmailAndOtpIsNotNullOrderByIdDesc(email)
+                .orElseThrow(() ->
+                        new RuntimeException("OTP not found")
+                );
+
+        if (verification.isVerified()) {
+            throw new RuntimeException("OTP already verified");
         }
 
-        if (verification.getAttempts()>=MAX_ATTEMPTS){
+        if (verification.getExpiresAt() == null ||
+                !LocalDateTime.now().isBefore(
+                        verification.getExpiresAt())) {
+            throw new RuntimeException("OTP expired");
+        }
+
+        if (verification.getAttempts() >= MAX_ATTEMPTS) {
             throw new RuntimeException("Maximum OTP attempts exceeded");
         }
 
-        if(!passwordEncoder.matches(otp,verification.getOtp())){
-            verification.setAttempts(verification.getAttempts()+1);
+        if (otp == null ||
+                !passwordEncoder.matches(otp, verification.getOtp())) {
+
+            verification.setAttempts(verification.getAttempts() + 1);
             otpRepository.save(verification);
-            if (verification.getAttempts()>=MAX_ATTEMPTS){
-                throw new RuntimeException( "Maximum OTP attempts exceeded");
-            }
+
             throw new RuntimeException("Invalid OTP");
         }
+
         verification.setVerified(true);
+        otpRepository.save(verification);
+
+        // Update the user's email verification status here
+        // if your User entity has a verification field.
+    }
+
+    // Reset password
+    @Override
+    public void resetPassword(
+            String email,
+            String otp,
+            String newPassword) {
+
+        User user = findUser(email);
+
+        OtpVerification verification = otpRepository
+                .findTopByEmailAndResetOtpIsNotNullOrderByIdDesc(email)
+                .orElseThrow(() ->
+                        new RuntimeException("Reset OTP not found")
+                );
+
+        if (verification.isResetOtpVerified()) {
+            throw new RuntimeException("OTP already used");
+        }
+
+        if (verification.getResetOtpExpiredAt() == null ||
+                !LocalDateTime.now().isBefore(
+                        verification.getResetOtpExpiredAt())) {
+            throw new RuntimeException("OTP expired");
+        }
+
+        if (verification.getAttempts() >= MAX_ATTEMPTS) {
+            throw new RuntimeException("Maximum OTP attempts exceeded");
+        }
+
+        if (otp == null ||
+                !passwordEncoder.matches(
+                        otp, verification.getResetOtp())) {
+
+            verification.setAttempts(verification.getAttempts() + 1);
+            otpRepository.save(verification);
+
+            throw new RuntimeException("Invalid OTP");
+        }
+
+        if (newPassword == null || newPassword.isBlank()) {
+            throw new RuntimeException("New password is required");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+
+        verification.setResetOtpVerified(true);
+
+        userRepository.save(user);
         otpRepository.save(verification);
     }
 }
-
