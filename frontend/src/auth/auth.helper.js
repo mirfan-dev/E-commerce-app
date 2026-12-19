@@ -40,34 +40,21 @@ export const getUserFromLocalStorage = () => {
 };
 
 
-// Get access token
-export const getTokenFromLocalStorage = () => {
-    return localStorage.getItem("orderflow_token");
-};
 
-
-// Get refresh token
-export const getRefreshTokenFromLocalStorage = () => {
-    return localStorage.getItem("orderflow_refresh_token");
-};
-
-
-// Save new tokens
 export const saveTokenToLocalStorage = (
     accessToken,
     refreshToken
 ) => {
+    localStorage.setItem("accessToken", accessToken);
+    localStorage.setItem("refreshToken", refreshToken);
+};
 
-    if (accessToken) {
-        localStorage.setItem("orderflow_token", accessToken);
-    }
+export const getTokenFromLocalStorage = () => {
+    return localStorage.getItem("accessToken");
+};
 
-    if (refreshToken) {
-        localStorage.setItem(
-            "orderflow_refresh_token",
-            refreshToken
-        );
-    }
+export const getRefreshTokenFromLocalStorage = () => {
+    return localStorage.getItem("refreshToken");
 };
 
 

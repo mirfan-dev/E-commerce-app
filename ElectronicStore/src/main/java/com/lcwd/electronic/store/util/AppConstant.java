@@ -5,6 +5,7 @@ public class AppConstant {
     public static final String[] PUBLIC_URLS = {
 
             "/auth/**",
+            "/ai/chat/**",
             "/users/**",
             "/products/**",
             "/auth/otp/**",
