@@ -26,16 +26,16 @@ export const privateAxios = axios.create({
 // Request Interceptor
 privateAxios.interceptors.request.use(
     (config) => {
-
-        const token = getTokenFromLocalStorage();
+        let token = getTokenFromLocalStorage();
 
         if (token) {
+            token = token.trim();
+
             config.headers.Authorization = `Bearer ${token}`;
         }
 
         return config;
     },
-
     (error) => Promise.reject(error)
 );
 
