@@ -310,11 +310,7 @@ const ResetPassword = ({ otpLength = 6 }) => {
           </form>
         )}
 
-        <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <Link to="/login" className="text-indigo-600 font-semibold hover:underline">
-            Back to Sign In
-          </Link>
-        </div>
+        
       </div>
     </div>
   );

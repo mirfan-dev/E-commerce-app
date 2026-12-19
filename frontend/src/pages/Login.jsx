@@ -25,7 +25,7 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!data.email.trim() || !dataata.password) {
+    if (!data.email.trim() || !data.password) {
       toast.error("Please enter email and password.");
       return;
     }
@@ -34,6 +34,7 @@ const Login = () => {
       const response = await loginUser(data);
       toast.success("Logged in successfully!");
       login(response);
+       console.log(response);
       if (isAdminUser()) {
         navigate("/admins/home");
       } else {
@@ -72,7 +73,7 @@ const Login = () => {
                 onChange={(e) => handleChange(e, "email")}
                 required
                 placeholder="user@example.com"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -90,8 +91,7 @@ const Login = () => {
                 onChange={(e) => handleChange(e, "password")}
                 required
                 minLength={6}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-black bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>

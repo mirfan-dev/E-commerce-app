@@ -9,6 +9,7 @@ import ResetPassword from './pages/ResetPassword'
 import ChatBotPanel from './pages/ChatBotPanel'
 import { FiMessageSquare } from 'react-icons/fi'
 import { useState } from 'react'
+import UserProvider from './context/user.provide'
 
 function App() {
   
@@ -17,6 +18,7 @@ function App() {
   return (
     <>
       <BrowserRouter>
+        <UserProvider>
         <Toaster
           position="bottom-center"
           theme="dark"
@@ -42,6 +44,7 @@ function App() {
               </button>
             )}
           </div>
+          </UserProvider>
       </BrowserRouter>
     </>
   )
