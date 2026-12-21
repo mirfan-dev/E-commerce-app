@@ -1,252 +1,185 @@
-
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-import type { Product } from "../../../../types/productTypes";
-
-import {
-    useAppDispatch,
-    useAppSelector,
-} from "../../../../Redux Toolkit/Store";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { FiBox, FiHeart, FiShoppingCart, FiTrash2 } from "react-icons/fi";
+import toast from "react-hot-toast";
+import { addItemToCart } from "../services/cart.service";
 
 import {
-    addProductToWishlist,
-} from "../../../../Redux Toolkit/Customer/WishlistSlice";
+  extractErrorMessage,
+  formatCurrency,
+  getProductImageUrl,
+} from "../services/helper.service";
+import { getWishlist, toggleWishlistProduct } from "../../services/wishlist.service";
 
-import { isWishlisted } from "../../../../util/isWishlisted";
+const Wishlist = () => {
+  const [wishlist, setWishlist] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [failedImgKeys, setFailedImgKeys] = useState({});
 
-import ChatBot from "../../ChatBot/ChatBot";
-
-import "./ProductCard.css";
-
-interface ProductCardProps {
-    item: Product;
-}
-
-const ProductCard: React.FC<ProductCardProps> = ({ item }) => {
-
-    const [currentImage, setCurrentImage] = useState(0);
-    const [isHovered, setIsHovered] = useState(false);
-    const [showChatBot, setShowChatBot] = useState(false);
-
-    const { wishlist } = useAppSelector((store) => store);
-
-    const navigate = useNavigate();
-    const dispatch = useAppDispatch();
-
-    const images = item.images || [];
-
-    // Image slider
-    useEffect(() => {
-
-        if (!isHovered || images.length <= 1) {
-            return;
-        }
-
-        const interval = setInterval(() => {
-            setCurrentImage((prev) => (prev + 1) % images.length);
-        }, 2000);
-
-        return () => clearInterval(interval);
-
-    }, [isHovered, images.length]);
-
-    // Add to wishlist
-    const handleAddWishlist = (
-        event: React.MouseEvent<HTMLButtonElement>
-    ) => {
-
-        event.stopPropagation();
-
-        if (item.id) {
-            dispatch(
-                addProductToWishlist({
-                    productId: item.id,
-                })
-            );
-        }
+  useEffect(() => {
+    let active = true;
+    getWishlist()
+      .then((data) => {
+        if (active) setWishlist(data);
+      })
+      .catch((err) => {
+        if (active) toast.error(extractErrorMessage(err, "Could not load wishlist"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, []);
 
-    // Open chatbot
-    const handleShowChatBot = (
-        event: React.MouseEvent<HTMLButtonElement>
-    ) => {
+  const handleRemove = async (productId) => {
+    setBusyId(productId);
+    try {
+      const updated = await toggleWishlistProduct(productId);
+      setWishlist(updated);
+      window.dispatchEvent(new Event("wishlist:updated"));
+      toast.success("Removed from wishlist");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Failed to remove item"));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
-        event.stopPropagation();
-        setShowChatBot(true);
-    };
+  const handleMoveToCart = async (product) => {
+    setBusyId(product.id);
+    try {
+      const firstSize =
+        product?.sizes
+          ?.split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)[0] || "Standard";
+      await addItemToCart({
+        productId: product.id,
+        sizes: firstSize,
+        quantity: 1,
+      });
+      const updated = await toggleWishlistProduct(product.id);
+      setWishlist(updated);
+      window.dispatchEvent(new Event("cart:updated"));
+      window.dispatchEvent(new Event("wishlist:updated"));
+      toast.success("Moved to cart");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Could not move item to cart"));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
-    // Close chatbot
-    const handleCloseChatBot = () => {
-        setShowChatBot(false);
-    };
+  const products = wishlist?.products || [];
 
-    // Open product details
-    const handleProductClick = () => {
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <FiHeart className="text-rose-600" /> My Wishlist
+          </h1>
+          <p className="text-sm text-slate-500">
+            {products.length} saved item(s)
+          </p>
+        </div>
+        <Link
+          to="/products"
+          className="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100"
+        >
+          Explore More
+        </Link>
+      </div>
 
-        navigate(
-            `/product-details/${item.category?.categoryId}/${encodeURIComponent(item.title)}/${item.id}`
-        );
-    };
-
-    const favorite = wishlist.wishlist
-        ? isWishlisted(wishlist.wishlist, item)
-        : false;
-
-    return (
-        <>
-            <div className="product-card-wrapper">
-
-                <div
-                    className="product-card"
-                    onClick={handleProductClick}
-                    onMouseEnter={() => setIsHovered(true)}
-                    onMouseLeave={() => setIsHovered(false)}
-                >
-
-                    {/* Product Images */}
-                    <div className="product-image-container">
-
-                        {images.length > 0 ? (
-
-                            images.map((image, index) => (
-
-                                <img
-                                    key={index}
-                                    className="product-card-image"
-                                    src={image}
-                                    alt={`${item.title} ${index + 1}`}
-                                    style={{
-                                        transform: `translateX(${(index - currentImage) * 100}%)`,
-                                    }}
-                                />
-
-                            ))
-
-                        ) : (
-
-                            <div className="no-product-image">
-                                No Image Available
-                            </div>
-
-                        )}
-
-                        {/* Image indicators */}
-                        {images.length > 1 && isHovered && (
-
-                            <div className="product-image-indicators">
-
-                                {images.map((_, index) => (
-
-                                    <button
-                                        key={index}
-                                        type="button"
-                                        aria-label={`Show image ${index + 1}`}
-                                        className={
-                                            currentImage === index
-                                                ? "image-indicator active"
-                                                : "image-indicator"
-                                        }
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setCurrentImage(index);
-                                        }}
-                                    />
-
-                                ))}
-
-                            </div>
-
-                        )}
-
-                        {/* Product actions */}
-                        {isHovered && (
-
-                            <div className="product-actions">
-
-                                <button
-                                    type="button"
-                                    className="wishlist-button"
-                                    onClick={handleAddWishlist}
-                                    aria-label="Add to wishlist"
-                                >
-                                    {favorite ? "♥" : "♡"}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="chatbot-button"
-                                    onClick={handleShowChatBot}
-                                    aria-label="Ask about product"
-                                >
-                                    💬
-                                </button>
-
-                            </div>
-
-                        )}
-
-                    </div>
-
-                    {/* Product Details */}
-                    <div className="product-details">
-
-                        <h2 className="product-seller">
-                            {item.seller?.businessDetails?.businessName}
-                        </h2>
-
-                        <p className="product-title">
-                            {item.title}
-                        </p>
-
-                        <div className="product-price">
-
-                            <span className="selling-price">
-                                ₹{item.sellingPrice}
-                            </span>
-
-                            <span className="mrp-price">
-                                ₹{item.mrpPrice}
-                            </span>
-
-                            <span className="discount-price">
-                                {item.discountPercent}% off
-                            </span>
-
-                        </div>
-
-                    </div>
-
+      {loading ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-64 rounded-2xl bg-slate-200 animate-pulse" />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+          <p className="text-slate-700 font-semibold">Your wishlist is empty</p>
+          <p className="text-sm text-slate-500">
+            Tap the heart icon on any product to save it for later.
+          </p>
+          <Link
+            to="/products"
+            className="inline-block px-5 py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+          >
+            Browse Products
+          </Link>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {products.map((product) => {
+            const imgKey = `${product.id}:${product.productImageName || ""}`;
+            return (
+            <div
+              key={product.id}
+              className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col"
+            >
+              <Link
+                to={`/products/${product.id}`}
+                className="h-44 bg-slate-100 flex items-center justify-center overflow-hidden"
+              >
+                {product.productImageName && !failedImgKeys[imgKey] ? (
+                  <img
+                    src={getProductImageUrl(product.id, product.productImageName)}
+                    alt={product.title}
+                    onError={() =>
+                      setFailedImgKeys((prev) => ({ ...prev, [imgKey]: true }))
+                    }
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <FiBox className="w-10 h-10 text-slate-400" />
+                )}
+              </Link>
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                  <Link
+                    to={`/products/${product.id}`}
+                    className="font-bold text-slate-900 hover:text-indigo-600 line-clamp-1"
+                  >
+                    {product.title}
+                  </Link>
+                  <p className="text-base font-bold text-slate-900 mt-1">
+                    {formatCurrency(product.sellingPrice)}
+                  </p>
                 </div>
 
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={busyId === product.id || (product.quantity ?? 0) <= 0}
+                    onClick={() => handleMoveToCart(product)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500"
+                  >
+                    <FiShoppingCart className="w-3.5 h-3.5" />
+                    {(product.quantity ?? 0) > 0 ? "Move to Cart" : "Out of Stock"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === product.id}
+                    onClick={() => handleRemove(product.id)}
+                    className="p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    title="Remove from wishlist"
+                  >
+                    <FiTrash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
-
-            {/* Chatbot Modal */}
-            {showChatBot && (
-
-                <div
-                    className="chatbot-overlay"
-                    onClick={handleCloseChatBot}
-                >
-
-                    <div
-                        className="chatbot-modal"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-
-                        <ChatBot
-                            handleClose={handleCloseChatBot}
-                            productId={item.id}
-                        />
-
-                    </div>
-
-                </div>
-
-            )}
-
-        </>
-    );
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 };
 
-export default ProductCard;
+export default Wishlist;
