@@ -18,7 +18,7 @@ public class AiChatBotController {
     private final AiChatBotService aiChatBotService;
     private final UserService userService;
 
-    @PostMapping()
+    @PostMapping
     public ResponseEntity<ApiResponse> generate(
             @RequestBody Prompt prompt,
             @RequestParam(required = false) String userId,
@@ -41,4 +41,6 @@ public class AiChatBotController {
     }
 
 }
+
+
 

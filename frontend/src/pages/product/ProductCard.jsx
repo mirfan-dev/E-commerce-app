@@ -1,234 +1,184 @@
-
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { FiBox, FiHeart, FiShoppingCart, FiStar } from "react-icons/fi";
+import toast from "react-hot-toast";
+import UserContext from "../context/user.context";
+import { addItemToCart } from "../services/cart.service";
+import { toggleWishlistProduct } from "../services/storefront.service";
 import {
-    useAppDispatch,
-    useAppSelector,
-} from "../../../../Redux Toolkit/Store";
+  extractErrorMessage,
+  formatCurrency,
+  getProductImageUrl,
+} from "../services/helper.service";
 
-import { addProductToWishlist } from "../../../../Redux Toolkit/Customer/WishlistSlice";
-import { isWishlisted } from "../../../../util/isWishlisted";
-import ChatBot from "../../ChatBot/ChatBot";
+const ProductCard = ({ product, wishlisted = false, onWishlistChanged }) => {
+  const { isLogin } = useContext(UserContext);
+  const navigate = useNavigate();
+  const [failedImgKey, setFailedImgKey] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [togglingWish, setTogglingWish] = useState(false);
 
-const ProductCard = ({ item }) => {
-    const [currentImage, setCurrentImage] = useState(0);
-    const [isHovered, setIsHovered] = useState(false);
-    const [showChatBot, setShowChatBot] = useState(false);
+  const imgKey = `${product?.id || ""}:${product?.productImageName || ""}`;
+  const imgError = failedImgKey === imgKey;
+  const categoryLabel =
+    typeof product?.category === "object"
+      ? product?.category?.name || product?.category?.categoryId
+      : product?.category3 || product?.category2 || product?.category || "Electronics";
 
-    const { wishlist } = useAppSelector((store) => store);
-    const dispatch = useAppDispatch();
-    const navigate = useNavigate();
+  const inStock = (product?.quantity ?? 0) > 0;
+  const firstSize =
+    product?.sizes
+      ?.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)[0] || "Standard";
 
-    const images = item?.images || [];
+  const handleAddToCart = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLogin) {
+      toast.error("Please sign in to add items to your cart");
+      navigate("/login");
+      return;
+    }
+    if (!inStock) {
+      toast.error("This product is out of stock");
+      return;
+    }
+    setAdding(true);
+    try {
+      await addItemToCart({
+        productId: product.id,
+        sizes: firstSize,
+        quantity: 1,
+      });
+      window.dispatchEvent(new Event("cart:updated"));
+      toast.success("Added to cart");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Could not add item to cart"));
+    } finally {
+      setAdding(false);
+    }
+  };
 
-    // Image Slider
-    useEffect(() => {
-        if (!isHovered || images.length <= 1) return;
+  const handleWishlist = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLogin) {
+      toast.error("Please sign in to save items to your wishlist");
+      navigate("/login");
+      return;
+    }
+    setTogglingWish(true);
+    try {
+      const updated = await toggleWishlistProduct(product.id);
+      const exists = (updated?.products || []).some((p) => p.id === product.id);
+      if (onWishlistChanged) {
+        onWishlistChanged(updated);
+      }
+      window.dispatchEvent(new Event("wishlist:updated"));
+      toast.success(exists ? "Saved to wishlist" : "Removed from wishlist");
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Could not update wishlist"));
+    } finally {
+      setTogglingWish(false);
+    }
+  };
 
-        const interval = setInterval(() => {
-            setCurrentImage((prev) => (prev + 1) % images.length);
-        }, 2000);
+  return (
+    <div className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md hover:border-indigo-200 transition-all flex flex-col">
+      <Link
+        to={`/products/${product.id}`}
+        className="relative aspect-[4/3] bg-slate-100 overflow-hidden flex items-center justify-center"
+      >
+        {product?.productImageName && !imgError ? (
+          <img
+            src={getProductImageUrl(product.id, product.productImageName)}
+            alt={product.title}
+            onError={() => setFailedImgKey(imgKey)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center text-slate-400">
+            <FiBox className="w-10 h-10 mb-1" />
+            <span className="text-xs">No Image</span>
+          </div>
+        )}
 
-        return () => clearInterval(interval);
-    }, [isHovered, images.length]);
+        {(product?.discoutPercentage || 0) > 0 && (
+          <span className="absolute top-3 left-3 px-2.5 py-0.5 text-xs font-bold bg-emerald-600 text-white rounded-full">
+            {Math.round(product.discoutPercentage)}% OFF
+          </span>
+        )}
 
-    // Add to Wishlist
-    const handleAddWishlist = (e) => {
-        e.stopPropagation();
+        <button
+          type="button"
+          onClick={handleWishlist}
+          disabled={togglingWish}
+          className={`absolute top-3 right-3 p-2 rounded-full backdrop-blur shadow-sm transition-colors ${
+            wishlisted
+              ? "bg-rose-600 text-white"
+              : "bg-white/90 text-slate-600 hover:text-rose-600"
+          }`}
+          title="Toggle Wishlist"
+        >
+          <FiHeart className="w-4 h-4" />
+        </button>
 
-        if (item?.id) {
-            dispatch(
-                addProductToWishlist({
-                    productId: item.id,
-                })
-            );
-        }
-    };
+        {!inStock && (
+          <span className="absolute bottom-3 left-3 px-2.5 py-0.5 text-xs font-semibold bg-rose-600/90 text-white rounded-full">
+            Out of Stock
+          </span>
+        )}
+      </Link>
 
-    // Open Chatbot
-    const handleShowChatBot = (e) => {
-        e.stopPropagation();
-        setShowChatBot(true);
-    };
+      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+        <div>
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-1">
+            <span className="truncate font-medium text-indigo-600">
+              {categoryLabel}
+            </span>
+            <span className="inline-flex items-center gap-1 text-amber-600 font-medium shrink-0">
+              <FiStar className="w-3.5 h-3.5" />
+              {product.numberOfRatings || 0}
+            </span>
+          </div>
 
-    // Close Chatbot
-    const handleCloseChatBot = () => {
-        setShowChatBot(false);
-    };
+          <Link
+            to={`/products/${product.id}`}
+            className="font-semibold text-slate-900 hover:text-indigo-600 line-clamp-1 transition-colors"
+          >
+            {product.title}
+          </Link>
+          <p className="text-xs text-slate-500 line-clamp-2 mt-1">
+            {product.description || "High quality electronic product."}
+          </p>
+        </div>
 
-    // Navigate to Product Details
-    const handleProductClick = () => {
-        navigate(
-            `/product-details/${item.category?.categoryId}/${item.title}/${item.id}`
-        );
-    };
-
-    return (
-        <>
-            <div
-                onClick={handleProductClick}
-                className="group w-full max-w-[250px] cursor-pointer"
-            >
-                {/* Product Image */}
-                <div
-                    className="relative w-full h-[350px] overflow-hidden rounded-md"
-                    onMouseEnter={() => setIsHovered(true)}
-                    onMouseLeave={() => setIsHovered(false)}
-                >
-                    {images.length > 0 ? (
-                        images.map((image, index) => (
-                            <img
-                                key={index}
-                                src={image}
-                                alt={`${item.title}-${index + 1}`}
-                                className="absolute top-0 left-0 w-full h-full object-cover object-top transition-transform duration-500 ease-in-out"
-                                style={{
-                                    transform: `translateX(${(index - currentImage) * 100}%)`,
-                                }}
-                            />
-                        ))
-                    ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-400">
-                            No Image Available
-                        </div>
-                    )}
-
-                    {/* Image Indicators and Buttons */}
-                    {isHovered && (
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 z-10">
-
-                            {/* Slider Indicators */}
-                            {images.length > 1 && (
-                                <div className="flex gap-2">
-                                    {images.map((_, index) => (
-                                        <button
-                                            key={index}
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setCurrentImage(index);
-                                            }}
-                                            className={`w-2.5 h-2.5 rounded-full transition ${
-                                                index === currentImage
-                                                    ? "bg-white"
-                                                    : "bg-white/50"
-                                            }`}
-                                            aria-label={`Show image ${index + 1}`}
-                                        />
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Action Buttons */}
-                            <div className="flex gap-3">
-
-                                {/* Wishlist Button */}
-                                <button
-                                    type="button"
-                                    onClick={handleAddWishlist}
-                                    className="w-10 h-10 rounded-md bg-white shadow-md flex items-center justify-center hover:bg-gray-100 transition"
-                                    aria-label="Add to wishlist"
-                                >
-                                    {isWishlisted(wishlist?.wishlist, item) ? (
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="#14b8a6"
-                                            className="w-6 h-6"
-                                        >
-                                            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                                        </svg>
-                                    ) : (
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            className="w-6 h-6 text-gray-500"
-                                        >
-                                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                                        </svg>
-                                    )}
-                                </button>
-
-                                {/* Chatbot Button */}
-                                <button
-                                    type="button"
-                                    onClick={handleShowChatBot}
-                                    className="w-10 h-10 rounded-md bg-white shadow-md flex items-center justify-center hover:bg-gray-100 transition"
-                                    aria-label="Open product chatbot"
-                                >
-                                    <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        className="w-6 h-6 text-teal-600"
-                                    >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            d="M8 10h8M8 14h4m8-2a8 8 0 0 1-8 8 8.5 8.5 0 0 1-4-.99L3 20l.99-4A8 8 0 1 1 20 12Z"
-                                        />
-                                    </svg>
-                                </button>
-
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Product Details */}
-                <div className="p-3 space-y-2 rounded-md transition-all duration-300 group-hover:translate-y-1 group-hover:shadow-md">
-
-                    <div className="space-y-1">
-                        <h2 className="font-semibold text-lg text-gray-800 line-clamp-1">
-                            {item.seller?.businessDetails?.businessName}
-                        </h2>
-
-                        <p className="text-sm text-gray-600 line-clamp-2">
-                            {item.title}
-                        </p>
-                    </div>
-
-                    {/* Price */}
-                    <div className="flex items-center gap-2 flex-wrap">
-
-                        <span className="font-semibold text-gray-800">
-                            ₹{item.sellingPrice}
-                        </span>
-
-                        <span className="text-sm text-gray-400 line-through">
-                            ₹{item.mrpPrice}
-                        </span>
-
-                        <span className="text-sm text-teal-600 font-semibold">
-                            {item.discountPercent}% off
-                        </span>
-
-                    </div>
-                </div>
+        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-base font-bold text-slate-900">
+              {formatCurrency(product.sellingPrice)}
             </div>
-
-            {/* Chatbot Modal */}
-            {showChatBot && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-                    onClick={handleCloseChatBot}
-                >
-                    <div
-                        className="relative w-full max-w-2xl rounded-lg bg-white shadow-xl"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <ChatBot
-                            handleClose={handleCloseChatBot}
-                            productId={item.id}
-                        />
-                    </div>
-                </div>
+            {product.mrpPrice > product.sellingPrice && (
+              <div className="text-xs text-slate-400 line-through">
+                {formatCurrency(product.mrpPrice)}
+              </div>
             )}
-        </>
-    );
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={adding || !inStock}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors"
+          >
+            <FiShoppingCart className="w-3.5 h-3.5" />
+            {adding ? "Adding..." : inStock ? "Add" : "Sold Out"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default ProductCard;
